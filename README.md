@@ -1,74 +1,44 @@
-# NHS A&E Performance Analysis
+# NHS A&E performance through winter
 
-Which NHS trusts deteriorated most under winter pressure, which recovered fastest, and where should improvement support be targeted before next winter?
+How did emergency departments cope between October 2025 and March 2026? Across **121 providers** reporting Type 1 activity in all six months, four-hour performance fell to **57.0% in January** and recovered to **63.9% in March**.
 
-An end-to-end analysis of NHS England Monthly A&E Attendances and Emergency Admissions data (October 2025 to March 2026), built as a Reproducible Analytical Pipeline (RAP).
+[National dashboard](reports/National-overview.png) · [Trust dashboard](reports/Trust-drill-down.png) · [SQL results](reports/sql_answers.md) · [Automated checks](https://github.com/auwalmusa/nhs-ae-performance-analysis/actions/workflows/verify.yml)
 
-**Headline finding:** national Type 1 four-hour performance bottomed at 57.0% in January 2026 while 12-hour decision-to-admit waits spiked 41% above surrounding months, despite no unusual attendance volume, indicating a capacity problem rather than a demand problem. By March the system recovered to 63.9%, its best position of the period.
+## What changed in January?
 
-## Dashboard
+The providers recorded 71,517 waits of at least 12 hours from the decision to admit. December recorded 50,789 and February 54,649. Type 1 attendances were similar in December and January. The two measures cover different stages of care. Monthly totals alone cannot establish the cause of the increase in long waits.
 
-Two-page interactive Power BI report (`dashboard/nhs_ae_winter_performance.pbix`), designed with a custom theme and background canvas matching my portfolio brand.
+![Power BI overview showing national and regional winter performance](reports/National-overview.png)
 
-**Page 1: National overview.** KPI row (latest month), six-month trend with the January trough, regional deterioration ranking, 12-hour wait spike, and the written conclusion.
+### Trust comparison
 
-![National overview](reports/National-overview.png)
+Use the trust view to compare the change from October to January with the recovery from January to March. The [SQL results](reports/sql_answers.md) show the monthly figures and percentage point changes for each trust in the ranking.
 
-**Page 2: Trust drill-down.** Searchable single-select trust slicer driving per-trust KPIs and trend, with a deterioration and recovery ranking table. Case study: Chesterfield Royal fell 19.0 points into January, then recovered 27.9 points to finish above its starting position.
+![Power BI view of individual providers and winter performance rankings](reports/Trust-drill-down.png)
 
-![Trust drill-down](reports/Trust-drill-down.png)
+The repository includes these two Power BI screenshots. The Python and SQL commands below rebuild the underlying analysis. The editable Power BI file is separate.
 
-## SQL analysis
+## Reproduce the analysis
 
-The five business questions are answered as documented queries in [`sql/analysis_questions.sql`](sql/analysis_questions.sql) (CTEs, window functions, conditional-aggregation pivots), executed via DuckDB by `run_analysis.py`. Full results: [`reports/sql_answers.md`](reports/sql_answers.md).
+Use Python 3.12 in a clean environment. Start in the repository root.
 
-## RAP principles applied
-
-- Open code and open data, version controlled
-- Modular pipeline: one module per stage, one function per documented rule
-- No manual steps: `python run_pipeline.py` reproduces every output
-- Input validation that fails loudly on schema changes
-- Unit tests for every cleaning and derivation rule (`pytest`)
-- Pinned dependencies (`requirements.txt`)
-- A validation report generated on every run for reviewer checking
-
-## Project structure
-
-```
-nhs-ae-performance-analysis/
-|-- BUSINESS_PROBLEM.md      problem statement, definitions, data quality rules
-|-- run_pipeline.py          single entry point
-|-- requirements.txt         pinned dependencies
-|-- src/
-|   |-- config.py            all paths and constants
-|   |-- ingest.py            read and validate raw NHS CSVs
-|   |-- clean.py             Rule 1: aggregate row exclusion; period parsing
-|   |-- derive.py            Rule 2: derived performance; Rule 3: trend population
-|   |-- validate.py          validation report
-|-- tests/
-|   |-- test_pipeline.py     unit tests, one class per rule
-|-- data/
-|   |-- raw/                 source CSVs as published by NHS England
-|   |-- clean/               pipeline outputs
-|-- sql/                     business questions answered in SQL (DuckDB, ANSI)
-|-- dashboard/               Power BI report, theme and design assets
-|-- reports/                 SQL answers; written findings report (in progress)
+```shell
+python -m pip install -r requirements.txt
+python -m pytest -q
+python run_pipeline.py
+python run_analysis.py
 ```
 
-## Reproducing the analysis
+| Step | What to check |
+| --- | --- |
+| [Cleaning and derivation tests](tests/test_pipeline.py) | Eight tests cover exclusions, period parsing, performance and trend eligibility. |
+| [Pipeline](run_pipeline.py) | Six aggregate rows are excluded from 1,190 input rows, leaving [1,184 provider records](data/clean/ae_monthly_clean.csv). See the [validation report](data/clean/validation_report.txt). |
+| [DuckDB queries](sql/analysis_questions.sql) | Five questions produce the [results tables](reports/sql_answers.md). Providers tied on deterioration may appear in either order. |
 
-```
-pip install -r requirements.txt
-pytest                  # 8 tests covering every documented rule
-python run_pipeline.py  # rebuilds data/clean/ from data/raw/
-```
+## Data and definitions
 
-## Data source
+NHS England publishes the [monthly provider files](https://www.england.nhs.uk/statistics/statistical-work-areas/ae-waiting-times-and-activity/) under the Open Government Licence. The [raw files](data/raw) are included. The [analysis plan](BUSINESS_PROBLEM.md) explains the population, exclusions and definitions.
 
-NHS England, [A&E Attendances and Emergency Admissions](https://www.england.nhs.uk/statistics/statistical-work-areas/ae-waiting-times-and-activity/), monthly provider-level CSVs, published under the Open Government Licence.
+For a new reporting period, record the source files and revisions, rerun the checks and compare the provider population before updating the charts.
 
-Key definitions, exclusions, and known data traps (including the double-counting aggregate rows present in the source files) are documented in [BUSINESS_PROBLEM.md](BUSINESS_PROBLEM.md).
-
-## Author
-
-Auwal Musa | [Portfolio](https://auwalmusa.github.io) | [LinkedIn](https://www.linkedin.com/in/auwal-musa/)
+Auwal Musa, PhD · [Analytics portfolio](https://auwalmusa.github.io/) · [LinkedIn](https://www.linkedin.com/in/auwal-musa/)
